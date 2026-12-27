@@ -17,7 +17,7 @@ static CGEventRef volumeKey(CGEventTapProxy proxy,CGEventType type,CGEventRef ev
         NSEvent *ev=[NSEvent eventWithCGEvent:event];
         if (ev.subtype!=8) return event;
         Action a=mediaAction((int)ev.data1,ev.modifierFlags);
-        if (a==KeyIgnore) return event;
+        if (a==KeyIgnore || !keys.acceptsInput || !keys.acceptsInput()) return event;
         if (a!=KeySwallow && keys.change) keys.change(a);
         return NULL;
     }

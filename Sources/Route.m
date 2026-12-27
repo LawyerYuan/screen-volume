@@ -12,20 +12,6 @@ static NSString *strprop(AudioObjectID obj, UInt32 sel) {
     if (get(obj,sel,kAudioObjectPropertyScopeGlobal,&s,sizeof s)) return nil;
     return CFBridgingRelease(s);
 }
-AudioDeviceID targetDevice(void) {
-    AudioDeviceID d=0;
-    if (get(kAudioObjectSystemObject,kAudioHardwarePropertyDefaultOutputDevice,
-            kAudioObjectPropertyScopeGlobal,&d,sizeof d) || !d) return 0;
-    if (![strprop(d,kAudioObjectPropertyName) isEqualToString:DISPLAY_NAME]) return 0;
-    UInt32 transport=0;
-    if (get(d,kAudioDevicePropertyTransportType,kAudioObjectPropertyScopeGlobal,&transport,sizeof transport)) return 0;
-    return (transport==kAudioDeviceTransportTypeDisplayPort || transport==kAudioDeviceTransportTypeHDMI) ? d : 0;
-}
-static bool playable(AudioStreamBasicDescription f) {
-    return f.mFormatID==kAudioFormatLinearPCM && f.mBitsPerChannel==32 &&
-        (f.mFormatFlags & kAudioFormatFlagIsFloat) && f.mChannelsPerFrame==2 &&
-        f.mSampleRate>0 && (f.mBytesPerFrame==4 || f.mBytesPerFrame==8);
-}
 static OSStatus render(AudioDeviceID device, const AudioTimeStamp *now,
                        const AudioBufferList *input, const AudioTimeStamp *inTime,
                        AudioBufferList *output, const AudioTimeStamp *outTime, void *context) {
@@ -50,11 +36,11 @@ static OSStatus render(AudioDeviceID device, const AudioTimeStamp *now,
     [self stop];
     return [NSString stringWithFormat:@"%@（%d）",stage,(int)e];
 }
-- (NSString *)start:(AudioDeviceID)d {
+- (NSString *)start:(ScreenOutput *)selected {
     [self stop];
-    if (!d || d!=targetDevice()) return @"请先选择外屏输出";
-    NSString *uid=strprop(d,kAudioDevicePropertyDeviceUID);
-    if (!uid.length) return @"未找到外屏音频设备";
+    if (!selected.eligible || ![selected sameRoute:currentOutput()]) return @"输出已切换";
+    AudioDeviceID d=selected.device;
+    NSString *uid=selected.uid;
     // Never capture the app's own re-rendered output. Fail closed if PID lookup fails.
     pid_t pid=getpid();
     AudioObjectID me=0;
@@ -72,7 +58,7 @@ static OSStatus render(AudioDeviceID device, const AudioTimeStamp *now,
     NSString *tapUID=strprop(_tap,kAudioTapPropertyUID);
     AudioStreamBasicDescription format={0};
     e=get(_tap,kAudioTapPropertyFormat,kAudioObjectPropertyScopeGlobal,&format,sizeof format);
-    if (!tapUID.length || e || !playable(format)) return [self fail:@"外屏需要双声道 PCM" code:e];
+    if (!tapUID.length || e || !isStereoFloat(format)) return [self fail:@"外屏需要双声道 PCM" code:e];
     NSDictionary *config=@{
         @kAudioAggregateDeviceNameKey:@"外屏音量 · 本机",
         @kAudioAggregateDeviceUIDKey:[@"local.screenvolume." stringByAppendingString:NSUUID.UUID.UUIDString],
@@ -90,12 +76,12 @@ static OSStatus render(AudioDeviceID device, const AudioTimeStamp *now,
     for (int k=0;k<12;k++) {
         e=get(_aggregate,kAudioDevicePropertyStreamFormat,kAudioObjectPropertyScopeInput,&input,sizeof input);
         if (!e) e=get(_aggregate,kAudioDevicePropertyStreamFormat,kAudioObjectPropertyScopeOutput,&output,sizeof output);
-        if (!e && playable(input) && playable(output) && input.mSampleRate==output.mSampleRate) break;
+        if (!e && isStereoFloat(input) && isStereoFloat(output) && input.mSampleRate==output.mSampleRate) break;
         usleep(20000);
     }
-    if (e || !playable(input) || !playable(output) || input.mSampleRate!=output.mSampleRate)
+    if (e || !isStereoFloat(input) || !isStereoFloat(output) || input.mSampleRate!=output.mSampleRate)
         return [self fail:@"输入和输出格式不匹配" code:e];
-    if (targetDevice()!=d) return [self fail:@"输出已切换" code:0];
+    if (![selected sameRoute:currentOutput()]) return [self fail:@"输出已切换" code:0];
     gain.invalid=false; gain.rendered=0; gain.nonzero=0; gain.last=0;
     e=AudioDeviceCreateIOProcID(_aggregate,render,&gain,&_proc);
     if (e) return [self fail:@"无法准备播放" code:e];

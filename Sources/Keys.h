@@ -11,6 +11,7 @@ static inline Action mediaAction(int data, NSEventModifierFlags flags) {
 }
 @interface Keys : NSObject
 @property(nonatomic,copy) void (^change)(Action);
+@property(nonatomic,copy) BOOL (^acceptsInput)(void);
 @property(nonatomic,readonly) BOOL hasMedia, hasFallback;
 - (void)enable;
 - (void)disable;

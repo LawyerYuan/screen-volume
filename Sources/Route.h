@@ -2,12 +2,11 @@
 #import <CoreAudio/CoreAudio.h>
 #import "Level.h"
 
-#define DISPLAY_NAME @"P27QBD-RG"
-AudioDeviceID targetDevice(void);
+#import "Output.h"
 @interface Route : NSObject {
 @public GainState gain;
 }
 @property(readonly) AudioObjectID device;
-- (NSString *)start:(AudioDeviceID)device;
+- (NSString *)start:(ScreenOutput *)output;
 - (void)stop;
 @end

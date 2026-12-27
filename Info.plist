@@ -6,10 +6,10 @@
  <key>CFBundleName</key><string>外屏音量</string>
  <key>CFBundleDisplayName</key><string>外屏音量</string>
  <key>CFBundlePackageType</key><string>APPL</string>
- <key>CFBundleShortVersionString</key><string>1.0</string>
- <key>CFBundleVersion</key><string>1</string>
+ <key>CFBundleShortVersionString</key><string>1.1.0</string>
+ <key>CFBundleVersion</key><string>2</string>
  <key>LSMinimumSystemVersion</key><string>14.2</string>
  <key>LSUIElement</key><true/>
  <key>NSHighResolutionCapable</key><true/>
- <key>NSAudioCaptureUsageDescription</key><string>仅在 P27QBD-RG 为当前输出时，实时调节发往外屏的声音。不保存音频，不使用麦克风，不联网。</string>
+ <key>NSAudioCaptureUsageDescription</key><string>仅在选中兼容的外接显示器音频输出时，实时调节发往该设备的声音。不保存音频，不使用麦克风，不联网。</string>
 </dict></plist>
